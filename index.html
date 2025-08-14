@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detector</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; line-height: 1.6; }
+        textarea { width: 100%; height: 200px; margin-bottom: 10px; font-size: 16px; padding: 10px; box-sizing: border-box; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+        #result-container { margin-top: 20px; padding: 15px; border-radius: 8px; font-size: 18px; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Fake News Detector</h1>
+    <p>Paste a URL or the full text of a news article below to check its credibility.</p>
+
+    <textarea id="news-text" placeholder="Enter URL or news text here..."></textarea>
+    <button id="check-btn">Check Credibility</button>
+
+    <div id="result-container">
+        </div>
+
+    <script>
+        const checkBtn = document.getElementById('check-btn');
+        const newsText = document.getElementById('news-text');
+        const resultContainer = document.getElementById('result-container');
+
+        // Function to check if a string is a URL
+        function isUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        checkBtn.addEventListener('click', async () => {
+            const input = newsText.value.trim();
+            if (!input) {
+                alert('Please enter some text or a URL to check.');
+                return;
+            }
+
+            resultContainer.innerHTML = 'Checking...';
+            resultContainer.style.backgroundColor = '#f0f0f0';
+
+            // Prepare the request body based on whether input is a URL or text
+            let requestBody = {};
+            if (isUrl(input)) {
+                requestBody = { url: input };
+            } else {
+                requestBody = { text: input };
+            }
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/predict/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestBody),
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    displayResult(data);
+                } else {
+                    // Display error message from the API
+                    resultContainer.innerHTML = `Error: ${data.detail}`;
+                    resultContainer.style.backgroundColor = '#ffdddd';
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                resultContainer.innerHTML = 'An error occurred. Make sure the API server is running.';
+                resultContainer.style.backgroundColor = '#ffdddd';
+            }
+        });
+
+        function displayResult(data) {
+            if (data.prediction === 1) { // Fake News
+                resultContainer.innerHTML = `<strong>Result:</strong> ${data.label} (Confidence: ${data.confidence_fake})`;
+                resultContainer.style.backgroundColor = '#ffdddd'; // Light red
+            } else { // Real News
+                resultContainer.innerHTML = `<strong>Result:</strong> ${data.label}`;
+                resultContainer.style.backgroundColor = '#ddffdd'; // Light green
+            }
+        }
+    </script>
+</body>
+</html>
